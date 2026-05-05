@@ -39,29 +39,41 @@ public class OpenMeteoClient
                   $"&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m" +
                   $"&wind_speed_unit=ms";
 
-        try
+        int attempt = 0;
+        while (true)
         {
-            var response = await _http.GetStringAsync(url, ct);
-            using var doc = JsonDocument.Parse(response);
+            try
+            {
+                var response = await _http.GetStringAsync(url, ct);
+                using var doc = JsonDocument.Parse(response);
 
-            var current = doc.RootElement.GetProperty("current");
+                var current = doc.RootElement.GetProperty("current");
 
-            return new SensorReading(
-                SensorId:            city.SensorId,
-                City:                city.Name,
-                Latitude:            city.Lat,
-                Longitude:           city.Lon,
-                Temperature:         current.GetProperty("temperature_2m").GetDouble(),
-                ApparentTemperature: current.GetProperty("apparent_temperature").GetDouble(),
-                Humidity:            current.GetProperty("relative_humidity_2m").GetDouble(),
-                WindSpeed:           current.GetProperty("wind_speed_10m").GetDouble(),
-                Timestamp:           current.GetProperty("time").GetString()!
-            );
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "failed to fetch weather for {City}", city.Name);
-            return null;
+                return new SensorReading(
+                    SensorId:            city.SensorId,
+                    City:                city.Name,
+                    Latitude:            city.Lat,
+                    Longitude:           city.Lon,
+                    Temperature:         current.GetProperty("temperature_2m").GetDouble(),
+                    ApparentTemperature: current.GetProperty("apparent_temperature").GetDouble(),
+                    Humidity:            current.GetProperty("relative_humidity_2m").GetDouble(),
+                    WindSpeed:           current.GetProperty("wind_speed_10m").GetDouble(),
+                    Timestamp:           current.GetProperty("time").GetString()!
+                );
+            }
+            catch (Exception ex) when (attempt < 3)
+            {
+                attempt++;
+                var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt));
+                _logger.LogWarning(ex, "fetch failed for {City}, retry {Attempt} in {Delay}s",
+                    city.Name, attempt, delay.TotalSeconds);
+                await Task.Delay(delay, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "giving up on {City} after 3 retries", city.Name);
+                return null;
+            }
         }
     }
 }

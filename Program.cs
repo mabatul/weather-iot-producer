@@ -14,11 +14,16 @@ var host = Host.CreateDefaultBuilder(args)
         {
             var config = new AmazonKinesisConfig
             {
-                ServiceURL              = endpoint,
-                AuthenticationRegion    = region,
-                ForcePathStyle          = true
+                ServiceURL           = endpoint,
+                AuthenticationRegion = region,
+                ForcePathStyle       = true
             };
-            return new AmazonKinesisClient(new BasicAWSCredentials("test", "test"), config);
+            // BasicAWSCredentials with dummy values - floci doesnt validate them
+            var creds = new BasicAWSCredentials(
+                ctx.Configuration["AWS_ACCESS_KEY_ID"]     ?? "test",
+                ctx.Configuration["AWS_SECRET_ACCESS_KEY"] ?? "test"
+            );
+            return new AmazonKinesisClient(creds, config);
         });
 
         services.AddHttpClient<OpenMeteoClient>();

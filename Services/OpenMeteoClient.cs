@@ -3,10 +3,17 @@ using WeatherProducer.Models;
 
 namespace WeatherProducer.Services;
 
+/// <summary>Static configuration for a simulated sensor: display name, id and coordinates.</summary>
 public record CityConfig(string Name, string SensorId, double Lat, double Lon);
 
+/// <summary>
+/// Fetches current weather data from the free Open-Meteo API for a fixed set
+/// of 10 hardcoded cities, each acting as a simulated IoT sensor location.
+/// </summary>
 public class OpenMeteoClient
 {
+    // Hardcoded set of simulated sensors; adding a city here is the only
+    // change needed to introduce a new sensor into the pipeline.
     private static readonly CityConfig[] Cities =
     [
         new("Miami",     "sensor-mia", 25.7617,  -80.1918),
@@ -30,8 +37,16 @@ public class OpenMeteoClient
         _logger = logger;
     }
 
+    /// <summary>Returns the fixed list of simulated sensor/city configurations.</summary>
     public IReadOnlyList<CityConfig> GetCities() => Cities;
 
+    /// <summary>
+    /// Fetches current weather for a single city from Open-Meteo (metric units,
+    /// wind speed in m/s). Transient failures are retried up to 3 times with
+    /// exponential backoff (2s, 4s, 8s); after the 3rd failure this returns
+    /// <c>null</c> instead of throwing, so the caller can skip that city for
+    /// this cycle without aborting the rest of the batch.
+    /// </summary>
     public async Task<SensorReading?> FetchAsync(CityConfig city, CancellationToken ct)
     {
         var url = $"https://api.open-meteo.com/v1/forecast" +

@@ -2,6 +2,12 @@ using WeatherProducer.Services;
 
 namespace WeatherProducer;
 
+/// <summary>
+/// Main background loop: on a fixed interval, fetches current weather for every
+/// configured city, applies simulated sensor noise, and publishes each reading
+/// to Kinesis. Cities within a cycle are processed sequentially with a small
+/// delay between requests to avoid hammering the Open-Meteo API.
+/// </summary>
 public class Worker : BackgroundService
 {
     private readonly OpenMeteoClient _weather;
@@ -9,6 +15,7 @@ public class Worker : BackgroundService
     private readonly ILogger<Worker> _logger;
     private readonly int _intervalSeconds;
 
+    /// <summary>Reads the publish interval from <c>Producer:IntervalSeconds</c> (default 30s).</summary>
     public Worker(
         OpenMeteoClient weather,
         KinesisPublisher publisher,
@@ -21,6 +28,11 @@ public class Worker : BackgroundService
         _intervalSeconds = config.GetValue<int>("Producer:IntervalSeconds", 30);
     }
 
+    /// <summary>
+    /// Runs forever until cancellation: each cycle fetches weather for all cities,
+    /// injects noise via <see cref="SensorNoise"/> to simulate device variance, and
+    /// publishes to Kinesis, then sleeps <see cref="_intervalSeconds"/> before repeating.
+    /// </summary>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("producer starting, interval={Interval}s, cities={Cities}",

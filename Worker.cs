@@ -52,7 +52,11 @@ public class Worker : BackgroundService
                 if (stoppingToken.IsCancellationRequested) break;
 
                 var raw = await _weather.FetchAsync(city, stoppingToken);
-                if (raw is null) continue;
+                if (raw is null)
+                {
+                    failed++;
+                    continue;
+                }
 
                 // apply sensor noise to simulate real device variance
                 var reading = raw with

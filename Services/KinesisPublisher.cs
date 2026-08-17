@@ -6,6 +6,12 @@ using WeatherProducer.Models;
 
 namespace WeatherProducer.Services;
 
+/// <summary>
+/// Thin wrapper around the Kinesis SDK for publishing sensor readings.
+/// Each reading is sent as its own record, JSON-serialized, using the
+/// sensor id as the partition key so all readings for a given sensor
+/// land on the same shard in order.
+/// </summary>
 public class KinesisPublisher
 {
     private readonly IAmazonKinesis _kinesis;
@@ -19,6 +25,12 @@ public class KinesisPublisher
         _logger     = logger;
     }
 
+    /// <summary>
+    /// Serializes <paramref name="reading"/> to JSON and publishes it as a single
+    /// Kinesis record. Using <c>reading.SensorId</c> as the partition key guarantees
+    /// per-sensor ordering downstream, at the cost of uneven shard distribution if
+    /// one sensor publishes far more often than others.
+    /// </summary>
     public async Task PublishAsync(SensorReading reading, CancellationToken ct)
     {
         var json  = JsonSerializer.Serialize(reading);

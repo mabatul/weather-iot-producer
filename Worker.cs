@@ -68,8 +68,20 @@ public class Worker : BackgroundService
                     Timestamp           = DateTimeOffset.UtcNow.ToString("o")
                 };
 
-                await _publisher.PublishAsync(reading, stoppingToken);
-                published++;
+                try
+                {
+                    await _publisher.PublishAsync(reading, stoppingToken);
+                    published++;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // A single publish failure (throttling, network blip, stream not
+                    // found) shouldn't take down the whole BackgroundService - an
+                    // unhandled exception here stops the entire host, killing the
+                    // producer for every city instead of just skipping this one.
+                    _logger.LogError(ex, "publish failed for {City}", city.Name);
+                    failed++;
+                }
 
                 // small delay between cities to avoid hammering the api
                 await Task.Delay(500, stoppingToken);

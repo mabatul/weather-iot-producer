@@ -36,11 +36,12 @@ public class KinesisPublisher
         var json  = JsonSerializer.Serialize(reading);
         var bytes = Encoding.UTF8.GetBytes(json);
 
+        using var dataStream = new MemoryStream(bytes);
         var request = new PutRecordRequest
         {
             StreamName   = _streamName,
             PartitionKey = reading.SensorId,
-            Data         = new MemoryStream(bytes)
+            Data         = dataStream
         };
 
         var response = await _kinesis.PutRecordAsync(request, ct);

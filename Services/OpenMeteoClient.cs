@@ -76,6 +76,13 @@ public class OpenMeteoClient
                     Timestamp:           current.GetProperty("time").GetString()!
                 );
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // A real shutdown request, not a transient failure - propagate
+                // immediately instead of retrying with backoff, which would
+                // otherwise delay a clean shutdown by several seconds.
+                throw;
+            }
             catch (Exception ex) when (attempt < 3)
             {
                 attempt++;
